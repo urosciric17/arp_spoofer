@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #define DEBUG 0
 
 const uint8_t ETH_HEADER_SIZE = 14;
@@ -18,13 +19,22 @@ const uint8_t IPV4_ADDR_LEN = 4;
 /*const uint16_t ARP_ETHER_TYPE = 0x0806;
 const uint16_t ETH_HW_TYPE = 0x0001;
 const uint16_t IPV4_PROT_TYPE = 0x0800;*/
- 
+uint8_t src_mac[6];
+uint8_t dst_mac[6]; 
+
+void fill_arp_eth_header(struct ether_header* eth_header)
+{
+	memcpy(eth_header->ether_shost,src_mac,MAC_ADDR_LEN);
+	memcpy(eth_header->ether_dhost,dst_mac,MAC_ADDR_LEN);
+	eth_header->ether_type = ETHERTYPE_ARP;
+}
 
 struct arp_eth_frame
 {
 	struct ether_header eth_header;
 	struct ether_arp arp_payload;
 };
+
 
 int main(int argc, char** argv)
 {
