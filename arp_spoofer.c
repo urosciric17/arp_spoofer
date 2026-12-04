@@ -1,4 +1,6 @@
 #include <sys/socket.h>
+#include <sys/types.h>
+#include <ifaddrs.h>
 #include <netinet/if_ether.h>  // For ARP structures, EtherTypes, and Opcodes
 #include <net/if_arp.h>        // For hardware types like ARPHRD_ETHER
 #include <net/ethernet.h>      // For Ethernet header definitions and ETH_ALEN
@@ -8,6 +10,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdbool.h>
 #define DEBUG 0
 
 const uint8_t ETH_HEADER_SIZE = 14;
@@ -22,6 +25,12 @@ const uint16_t IPV4_PROT_TYPE = 0x0800;*/
 uint8_t src_mac[6];
 uint8_t dst_mac[6]; 
 
+typedef enum {
+	ERR_NONE,
+	ERR_IFADDRS_FAILED,
+	ERR_IF_NOT_FOUND
+} err_code;
+
 void fill_arp_eth_header(struct ether_header* eth_header)
 {
 	memcpy(eth_header->ether_shost,src_mac,MAC_ADDR_LEN);
@@ -35,6 +44,8 @@ struct arp_eth_frame
 	struct ether_arp arp_payload;
 };
 
+
+int8_t map_if_name_to_ip(const char* if_name,struct sockaddr* if_ip);
 
 int main(int argc, char** argv)
 {
@@ -58,4 +69,26 @@ int main(int argc, char** argv)
 	#endif
 	close(sock_fd);
 	return EXIT_SUCCESS;
+}
+
+err_code map_if_name_to_ip(const char* if_name,struct sockaddr* if_ip)
+{
+	struct ifaddrs* ifap;
+	bool if_found=false;
+	if(getifaddrs(&ifap)==-1)
+		return ERR_IFADDRS_FAILED;
+	struct ifaddrs* cur_if=ifap;
+	while(cur_if!=NULL)
+	{
+		struct sockaddr* cur_if_addr=cur_if->ifa_addr;
+		if (cur_if_addr!=NULL && cur_if_addr->sa_family==AF_INET && strcmp(if_name,cur_if->ifa_name)==0)
+		{
+			memcpy(if_ip,cur_if->ifa_addr,sizeof(struct sockaddr));
+			if_found=true;
+			break;
+		}
+		cur_if=cur_if->ifa_next;
+	}
+	freeifaddrs(ifap);
+	return if_found ? ERR_NONE : ERR_IF_NOT_FOUND;
 }
