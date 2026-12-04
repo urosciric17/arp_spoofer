@@ -45,7 +45,7 @@ struct arp_eth_frame
 };
 
 
-int8_t map_if_name_to_ip(const char* if_name,struct sockaddr* if_ip);
+err_code map_if_name_to_ip(const char* if_name,struct sockaddr* if_ip);
 
 int main(int argc, char** argv)
 {
