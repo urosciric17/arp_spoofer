@@ -13,6 +13,8 @@
 #include <stdbool.h>
 #define DEBUG 0
 
+typedef uint8_t byte;
+
 const uint8_t ETH_HEADER_SIZE = 14;
 const uint16_t ETH_PAYLOAD_MAX_SIZE = 1500;
 const uint8_t SOCK_DEFAULT_FLAGS = 0;
@@ -65,8 +67,14 @@ int main(int argc, char** argv)
 		return EXIT_FAILURE;
 	}
 	#if DEBUG == 1
-	printf("Succesffully allocated the space for the frame buffer!\n");
+	printf("Succesfully allocated the space for the frame buffer!\n");
 	#endif
+	struct sockaddr_in* if_ip=calloc(1,sizeof(struct sockaddr_in));
+	map_if_name_to_ip("eth0",(struct sockaddr*)if_ip);
+	byte raw_ipv4_addr[4];
+	memcpy(raw_ipv4_addr,&(if_ip->sin_addr),4);
+	free(if_ip);
+	printf("if ip is %d.%d.%d.%d\n",raw_ipv4_addr[0],raw_ipv4_addr[1],raw_ipv4_addr[2],raw_ipv4_addr[3]);
 	close(sock_fd);
 	return EXIT_SUCCESS;
 }
