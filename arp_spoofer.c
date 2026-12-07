@@ -51,6 +51,25 @@ err_code map_if_name_to_ip(const char* if_name,struct sockaddr* if_ip);
 
 int main(int argc, char** argv)
 {
+	int option;
+	char* if_name=NULL;
+	while((option=getopt(argc,argv,"i:t:r:"))!=-1)
+	{
+		switch(option)
+		{
+			case 'i':
+				if_name=optarg;
+				printf("interface name is %s\n",if_name);
+				break;
+			case 't':
+				printf("t option is not yet implemented\n");
+				break;
+			case 'r':
+				printf("r option is not yet implemented\n");
+				break;
+		}
+	}
+	
 	int sock_fd = socket(AF_PACKET,SOCK_RAW,SOCK_DEFAULT_FLAGS);
 	if (sock_fd < 0)
 	{
@@ -70,7 +89,7 @@ int main(int argc, char** argv)
 	printf("Succesfully allocated the space for the frame buffer!\n");
 	#endif
 	struct sockaddr_in* if_ip=calloc(1,sizeof(struct sockaddr_in));
-	map_if_name_to_ip("eth0",(struct sockaddr*)if_ip);
+	map_if_name_to_ip(if_name,(struct sockaddr*)if_ip);
 	byte raw_ipv4_addr[4];
 	memcpy(raw_ipv4_addr,&(if_ip->sin_addr),4);
 	free(if_ip);
