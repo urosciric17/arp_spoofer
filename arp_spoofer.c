@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdbool.h>
+#include <linux/if_packet.h>
 #define DEBUG 0
 
 typedef uint8_t byte;
@@ -47,7 +48,7 @@ struct arp_eth_frame
 };
 
 
-err_code map_if_name_to_ip(const char* if_name,struct sockaddr* if_ip);
+err_code map_if_name_to_mac(const char* if_name,struct sockaddr_ll* if_mac);
 
 int main(int argc, char** argv)
 {
@@ -59,7 +60,9 @@ int main(int argc, char** argv)
 		{
 			case 'i':
 				if_name=optarg;
+				#if DEBUG == 1
 				printf("interface name is %s\n",if_name);
+				#endif
 				break;
 			case 't':
 				printf("t option is not yet implemented\n");
@@ -69,7 +72,8 @@ int main(int argc, char** argv)
 				break;
 		}
 	}
-	
+	if(if_name==NULL)
+		return EXIT_FAILURE;
 	int sock_fd = socket(AF_PACKET,SOCK_RAW,SOCK_DEFAULT_FLAGS);
 	if (sock_fd < 0)
 	{
@@ -88,17 +92,20 @@ int main(int argc, char** argv)
 	#if DEBUG == 1
 	printf("Succesfully allocated the space for the frame buffer!\n");
 	#endif
-	struct sockaddr_in* if_ip=calloc(1,sizeof(struct sockaddr_in));
-	map_if_name_to_ip(if_name,(struct sockaddr*)if_ip);
-	byte raw_ipv4_addr[4];
-	memcpy(raw_ipv4_addr,&(if_ip->sin_addr),4);
-	free(if_ip);
-	printf("if ip is %d.%d.%d.%d\n",raw_ipv4_addr[0],raw_ipv4_addr[1],raw_ipv4_addr[2],raw_ipv4_addr[3]);
+	struct sockaddr_ll* if_mac=calloc(1,sizeof(struct sockaddr_ll));
+	if(map_if_name_to_mac(if_name,if_mac)!=ERR_NONE)
+		return EXIT_FAILURE;
+	byte* raw_if_mac=malloc(if_mac->sll_halen*sizeof(byte));
+	memcpy(raw_if_mac,if_mac->sll_addr,if_mac->sll_halen);
+	free(if_mac);
+	#if DEBUG == 1
+	printf("if mac is %02x:%02x:%02x:%02x:%02x:%02x\n",raw_if_mac[0],raw_if_mac[1],raw_if_mac[2],raw_if_mac[3],raw_if_mac[4],raw_if_mac[5]);
+	#endif
 	close(sock_fd);
 	return EXIT_SUCCESS;
 }
 
-err_code map_if_name_to_ip(const char* if_name,struct sockaddr* if_ip)
+err_code map_if_name_to_mac(const char* if_name,struct sockaddr_ll* if_mac)
 {
 	struct ifaddrs* ifap;
 	bool if_found=false;
@@ -108,9 +115,9 @@ err_code map_if_name_to_ip(const char* if_name,struct sockaddr* if_ip)
 	while(cur_if!=NULL)
 	{
 		struct sockaddr* cur_if_addr=cur_if->ifa_addr;
-		if (cur_if_addr!=NULL && cur_if_addr->sa_family==AF_INET && strcmp(if_name,cur_if->ifa_name)==0)
+		if (cur_if_addr!=NULL && cur_if_addr->sa_family==AF_PACKET && strcmp(if_name,cur_if->ifa_name)==0)
 		{
-			memcpy(if_ip,cur_if->ifa_addr,sizeof(struct sockaddr));
+			memcpy(if_mac,cur_if->ifa_addr,sizeof(struct sockaddr_ll));
 			if_found=true;
 			break;
 		}
