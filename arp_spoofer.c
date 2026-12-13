@@ -12,7 +12,7 @@
 #include <string.h>
 #include <stdbool.h>
 #include <linux/if_packet.h>
-#define DEBUG 0
+#define DEBUG 1
 
 typedef uint8_t byte;
 
@@ -49,12 +49,16 @@ struct arp_eth_frame
 
 
 err_code map_if_name_to_mac(const char* if_name,struct sockaddr_ll* if_mac);
+void check_opts(bool is_if_specified,bool is_target_specified,bool is_router_specified,char* program_name);
 
 int main(int argc, char** argv)
 {
 	int option;
 	char* if_name=NULL;
-	while((option=getopt(argc,argv,"i:t:r:"))!=-1)
+	byte target_ipv4_addr[4];
+	byte router_ipv4_addr[4];
+	bool is_if_specified=false,is_target_specified=false,is_router_specified=false;
+	while((option=getopt(argc,argv,":i:t:r:"))!=-1)
 	{
 		switch(option)
 		{
@@ -63,17 +67,47 @@ int main(int argc, char** argv)
 				#if DEBUG == 1
 				printf("interface name is %s\n",if_name);
 				#endif
+				is_if_specified=true;
 				break;
 			case 't':
-				printf("t option is not yet implemented\n");
+				if(inet_pton(AF_INET,optarg,target_ipv4_addr)==1)
+				{
+					#if DEBUG == 1
+					printf("target ip is %d.%d.%d.%d\n",target_ipv4_addr[0],target_ipv4_addr[1],target_ipv4_addr[2],target_ipv4_addr[3]);
+					#endif
+					is_target_specified=true;
+				}
+				else
+				{
+					fprintf(stderr,"%s: Please enter a valid target IP\n",argv[0]);
+					return EXIT_FAILURE;
+				}
 				break;
 			case 'r':
-				printf("r option is not yet implemented\n");
+				if(inet_pton(AF_INET,optarg,router_ipv4_addr)==1)
+				{
+					#if DEBUG == 1
+					printf("router ip is %d.%d.%d.%d\n",router_ipv4_addr[0],router_ipv4_addr[1],router_ipv4_addr[2],router_ipv4_addr[3]);
+					#endif
+					is_router_specified=true;
+				}
+				else 
+				{
+					fprintf(stderr,"%s: Error: Please enter a valid router IP\n",argv[0]);
+					return EXIT_FAILURE;
+				}
 				break;
+			case ':':
+				fprintf(stderr, "%s: Error: flag '-%c' is missing its argument\n", argv[0], optopt);
+		        return EXIT_FAILURE;
+			case '?':
+				fprintf(stderr, "%s: Error: unknown flag '-%c'.\n", argv[0], optopt);
+	           	return EXIT_FAILURE;
 		}
 	}
-	if(if_name==NULL)
-		return EXIT_FAILURE;
+	if (optind!=argc)
+			fprintf(stderr,"%s: Warning: redundant arguments specified\n",argv[0]);
+	check_opts(is_if_specified,is_target_specified,is_router_specified,argv[0]);
 	int sock_fd = socket(AF_PACKET,SOCK_RAW,SOCK_DEFAULT_FLAGS);
 	if (sock_fd < 0)
 	{
@@ -94,7 +128,9 @@ int main(int argc, char** argv)
 	#endif
 	struct sockaddr_ll* if_mac=calloc(1,sizeof(struct sockaddr_ll));
 	if(map_if_name_to_mac(if_name,if_mac)!=ERR_NONE)
+	{	
 		return EXIT_FAILURE;
+	}
 	byte* raw_if_mac=malloc(if_mac->sll_halen*sizeof(byte));
 	memcpy(raw_if_mac,if_mac->sll_addr,if_mac->sll_halen);
 	free(if_mac);
@@ -103,6 +139,20 @@ int main(int argc, char** argv)
 	#endif
 	close(sock_fd);
 	return EXIT_SUCCESS;
+}
+
+void check_opts(bool is_if_specified,bool is_target_specified,bool is_router_specified,char* program_name)
+{
+	if(is_if_specified==false)
+		fprintf(stderr,"%s: Error: interface not specified\n",program_name);
+	if(is_target_specified==false)
+		fprintf(stderr,"%s: Error: target not specified\n",program_name);
+	if(is_router_specified==false)
+		fprintf(stderr,"%s: Error: router not specified\n",program_name);
+	if(is_if_specified==false || is_target_specified==false || is_router_specified==false)
+	{
+		exit(EXIT_FAILURE);
+	}
 }
 
 err_code map_if_name_to_mac(const char* if_name,struct sockaddr_ll* if_mac)
